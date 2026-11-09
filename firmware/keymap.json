@@ -10,17 +10,17 @@
       "name": "Base",
       "keys": [
         "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P",
-        "A", "S", "D", "F", "G", "H", "J", "K", "L", "SCLN",
-        "HT(Z, LSFT)", "HT(X, LCTL)", "HT(C, LALT)", "V", "B", "N", "M", "HT(COMM, RALT)", "HT(DOT, RCTL)", "HT(SLSH, RSFT)",
-        "HT(TAB, LGUI)", "LT(1, SPC)", "LT(2, ENT)", "BSPC"
+        "HT(A, LSFT)", "HT(S, LCTL)", "HT(D, LALT)", "F", "G", "H", "J", "HT(K, RALT)", "HT(L, RCTL)", "HT(SCLN, RSFT)",
+        "Z", "X", "C", "V", "B", "N", "M", "COMM", "DOT", "SLSH",
+        "HT(TAB, LGUI)", "LT(1, ENT)", "LT(2, SPC)", "BSPC"
       ]
     },
     {
       "name": "Symbols",
       "keys": [
         "EXLM", "AT", "HASH", "DLR", "PERC", "EQL", "N7", "N8", "N9", "MINS",
-        "CIRC", "AMPR", "ASTR", "LPRN", "RPRN", "PLUS", "N4", "N5", "N6", "QUOT",
-        "HT(GRV, LSFT)", "LBRC", "RBRC", "LCBR", "RCBR", "UNDS", "N1", "N2", "N3", "HT(BSLS, RSFT)",
+        "HT(CIRC, LSFT)", "AMPR", "ASTR", "LPRN", "RPRN", "PLUS", "N4", "N5", "N6", "HT(QUOT, RSFT)",
+        "GRV", "LBRC", "RBRC", "LCBR", "RCBR", "UNDS", "N1", "N2", "N3", "BSLS",
         "TRNS", "TRNS", "N0", "DEL"
       ]
     },
@@ -35,7 +35,7 @@
     }
   ],
   "combos": [
-    { "keys": [16, 17], "output": "ESC" },
+    { "keys": [16, 17], "output": "LALT(SPC)" },
     { "keys": [12, 13], "output": "TAB" }
   ]
 }

@@ -47,6 +47,7 @@ for _r in range(3):
     GEOM += [(7 + c, COL_Y[4 - c] + _r) for c in range(5)]
 GEOM += [(3.5, 3.75), (4.5, 4), (6.5, 4), (7.5, 3.75)]
 BOARD_W, BOARD_H = 12, 5
+HOMING = {13, 16}  # F and J: the keys with a nub
 
 # ------------------------------------------------------------------- labels
 LABEL = {
@@ -269,6 +270,7 @@ C = {
     'text': '#eceef3', 'sub': '#8b909c', 'dim': '#565a66', 'accent': '#7aa2f7',
     'held': '#2a3550', 'title': '#eceef3', 'hint': '#6b7080',
     'down': '#7aa2f7', 'down_edge': '#a9c1fb', 'down_text': '#11131a',
+    'home': '#2e3039', 'home_edge': '#5d6272', 'nub': '#9aa0ad',
 }
 
 
@@ -361,9 +363,16 @@ class Overlay:
                     f.sub = 'held'
             elif f.kind == 'no':
                 fill, edge = C['bg'], C['key_edge']
+            if pos in HOMING and fill in (C['key'], C['bg']):
+                fill, edge = C['home'], C['home_edge']
             if pos in down:
                 fill, edge, color = C['down'], C['down_edge'], C['down_text']
             self.rrect(x0, y0, x1, y1, round(7 * self.s), fill=fill, outline=edge)
+            if pos in HOMING:  # a little bar like the nub on the keycap
+                nx, ny = round(8 * self.s), y1 - round(4 * self.s)
+                cv.create_line((x0 + x1) / 2 - nx, ny, (x0 + x1) / 2 + nx, ny,
+                               width=max(2, round(2 * self.s)), capstyle='round',
+                               fill=C['down_text'] if pos in down else C['nub'])
             if f.kind == 'no' and pos not in down:
                 continue
             cx, cy = (x0 + x1) / 2, (y0 + y1) / 2

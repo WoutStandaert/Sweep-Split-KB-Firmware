@@ -280,7 +280,9 @@ layers.tap_time = tap_time
 combos = Combos()
 combo_timeout = settings.get('combo_timeout', 50)
 
-keyboard.modules = [layers, holdtap, split, combos, MouseKeys(), LayerReport()]
+# Combos come first so they see raw presses: a combo on hold-tap keys (such as
+# home-row mods) would otherwise reach them only after the hold-tap decided.
+keyboard.modules = [combos, layers, holdtap, split, MouseKeys(), LayerReport()]
 if MediaKeys:
     keyboard.extensions.append(MediaKeys())
 
