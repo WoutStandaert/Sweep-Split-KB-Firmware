@@ -54,7 +54,7 @@ python  overlay\layer_overlay.py --demo    # cycle through the layers, no keyboa
 python  overlay\layer_overlay.py --autostart on   # start with Windows (off to undo)
 ```
 
-Options: `--position top`, `--scale 1.3`, `--opacity 0.85`, `--port COM6` (skip auto-detection), `--keymap path	o\keymap.json`. The tray icon has **Preview layer** and **Quit**; without pystray, quit from Task Manager or with Ctrl+C when started with `python`.
+Options: `--position top`, `--scale 1.3`, `--opacity 0.85`, `--port COM6` (skip auto-detection), `--keymap path	o\keymap.json`. Only one overlay runs at a time; starting a second one does nothing. The tray icon (in Windows 11 it may sit under the ^ overflow arrow at first; drag it onto the taskbar to keep it visible) has **Preview layer** and **Quit**; without pystray, quit from Task Manager or with Ctrl+C when started with `python`.
 
 The data port only exists after `boot.py` has run, which needs a hard reset: unplug and replug the keyboard once after installing. It doesn't show over exclusive-fullscreen games.
 

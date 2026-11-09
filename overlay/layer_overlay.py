@@ -270,7 +270,7 @@ C = {
     'text': '#eceef3', 'sub': '#8b909c', 'dim': '#565a66', 'accent': '#7aa2f7',
     'held': '#2a3550', 'title': '#eceef3', 'hint': '#6b7080',
     'down': '#7aa2f7', 'down_edge': '#a9c1fb', 'down_text': '#11131a',
-    'home': '#2e3039', 'home_edge': '#5d6272', 'nub': '#9aa0ad',
+    'home': '#332e22', 'home_edge': '#e0b453', 'nub': '#f2c55c',
 }
 
 
@@ -367,7 +367,10 @@ class Overlay:
                 fill, edge = C['home'], C['home_edge']
             if pos in down:
                 fill, edge, color = C['down'], C['down_edge'], C['down_text']
-            self.rrect(x0, y0, x1, y1, round(7 * self.s), fill=fill, outline=edge)
+                if pos in HOMING:
+                    edge = C['home_edge']
+            self.rrect(x0, y0, x1, y1, round(7 * self.s), fill=fill, outline=edge,
+                       width=max(2, round(2 * self.s)) if pos in HOMING else 1)
             if pos in HOMING:  # a little bar like the nub on the keycap
                 nx, ny = round(8 * self.s), y1 - round(4 * self.s)
                 cv.create_line((x0 + x1) / 2 - nx, ny, (x0 + x1) / 2 + nx, ny,
@@ -538,6 +541,14 @@ def main():
         return
     if serial is None and not args.demo:
         sys.exit('pyserial is missing: pip install pyserial')
+    if not args.demo:
+        # One overlay at a time: a second one couldn't open the port anyway.
+        global _instance_mutex
+        k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        _instance_mutex = k32.CreateMutexW(None, False, 'SweepLayerOverlay')
+        if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+            print('The overlay is already running.')
+            return
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(2)
     except Exception:
