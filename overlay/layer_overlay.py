@@ -306,18 +306,44 @@ class Overlay:
                                 highlightthickness=0, bd=0)
         self.canvas.pack()
 
+        # Tk tracks these itself, so they survive when Tk rebuilds the window.
+        self.root.attributes('-toolwindow', True)
+        self.root.attributes('-topmost', True)
+        # Closing it from the taskbar or Alt+F4 must not end the app; quit is in the tray.
+        self.root.protocol('WM_DELETE_WINDOW', lambda: None)
+
         self.root.update_idletasks()
         self.root.deiconify()
         self.root.update()
-        self.hwnd = int(self.root.wm_frame(), 16)
-        ex = user32.GetWindowLongW(self.hwnd, GWL_EXSTYLE)
-        ex |= WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST
-        user32.SetWindowLongW(self.hwnd, GWL_EXSTYLE, ex)
+        self.hwnd = None
+        self.restyle()
         # The window stays mapped and is hidden by making it fully transparent:
         # hiding it for real makes Tk re-centre it when it comes back.
         self.root.attributes('-alpha', 0.0)
         self.place()
         self.pin()
+
+    STYLE = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST
+
+    def restyle(self):
+        """(Re)apply the click-through, no-taskbar styles. Tk resets the
+        extended style now and then (display or DPI changes), which brings
+        back a taskbar button and makes the window catch clicks."""
+        self.hwnd = int(self.root.wm_frame(), 16)
+        ex = user32.GetWindowLongW(self.hwnd, GWL_EXSTYLE)
+        if ex & self.STYLE != self.STYLE:
+            user32.SetWindowLongW(self.hwnd, GWL_EXSTYLE, ex | self.STYLE)
+            return True
+        return False
+
+    def watchdog(self):
+        try:
+            if self.restyle():
+                self.place()
+                self.pin()
+        except tk.TclError:
+            return
+        self.root.after(1000, self.watchdog)
 
     # -- layout
     def place(self):
@@ -447,6 +473,7 @@ class Overlay:
                              args=(self.events, self.args.port, self.stop)).start()
         start_tray(self)
         self.root.after(10, self.poll)
+        self.root.after(1000, self.watchdog)
         try:
             self.root.mainloop()
         except KeyboardInterrupt:
