@@ -25,6 +25,7 @@ from storage import getmount
 
 from kmk.keys import KC
 from kmk.kmk_keyboard import KMKKeyboard
+from kmk.modules import Module
 from kmk.modules.combos import Chord, Combos
 from kmk.modules.holdtap import HoldTap
 from kmk.modules.layers import Layers
@@ -156,6 +157,86 @@ def _lookup(name):
     return key
 
 
+# ------------------------------------------------------------- layer report
+class LayerReport(Module):
+    '''Writes the keyboard state to the USB data serial port whenever it
+    changes, so a program on the computer can show it (see overlay/). One
+    line per change: "L<layer>" followed, on layers other than 0, by the
+    keymap.json positions of the switches held down, e.g. "L1 31 16".
+    Presses on the base layer are never sent, so this can't log typing.
+    The data port only exists when boot.py enables it; without it this does
+    nothing. The state is re-sent whenever a program opens the port or sends
+    it any byte.'''
+
+    def __init__(self):
+        self.port = None
+        self.sent = None
+        self.connected = False
+        self.down = set()
+        self.pos = {k: i for i, k in enumerate(COORD)}  # KMK key number -> position
+
+    def during_bootup(self, keyboard):
+        try:
+            import usb_cdc
+            self.port = usb_cdc.data
+            if self.port:
+                self.port.write_timeout = 0  # never block the key scan
+        except Exception as e:
+            print('layer report off:', e)
+
+    def after_matrix_scan(self, keyboard):
+        port = self.port
+        if not port:
+            return
+        # Raw switch events from this half and from the other half, before
+        # hold-tap or combos get to them.
+        for ev in (keyboard.secondary_matrix_update, keyboard.matrix_update):
+            if ev is not None:
+                p = self.pos.get(ev.key_number)
+                if p is not None:
+                    if ev.pressed:
+                        self.down.add(p)
+                    else:
+                        self.down.discard(p)
+        connected = port.connected
+        if connected != self.connected:
+            self.connected = connected
+            self.sent = None
+        if not connected:
+            return
+        if port.in_waiting:
+            port.read(port.in_waiting)
+            self.sent = None
+        layer = keyboard.active_layers[0]
+        if layer:
+            state = 'L%d' % layer
+            for p in sorted(self.down):
+                state += ' %d' % p
+        else:
+            state = 'L0'
+        if state != self.sent:
+            self.sent = state
+            try:
+                port.write((state + '\n').encode())
+            except Exception:
+                pass
+
+    def before_matrix_scan(self, keyboard):
+        pass
+
+    def before_hid_send(self, keyboard):
+        pass
+
+    def after_hid_send(self, keyboard):
+        pass
+
+    def on_powersave_enable(self, keyboard):
+        pass
+
+    def on_powersave_disable(self, keyboard):
+        pass
+
+
 # ------------------------------------------------------------------- loading
 def load_keymap():
     try:
@@ -199,7 +280,7 @@ layers.tap_time = tap_time
 combos = Combos()
 combo_timeout = settings.get('combo_timeout', 50)
 
-keyboard.modules = [layers, holdtap, split, combos, MouseKeys()]
+keyboard.modules = [layers, holdtap, split, combos, MouseKeys(), LayerReport()]
 if MediaKeys:
     keyboard.extensions.append(MediaKeys())
 

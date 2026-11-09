@@ -10,9 +10,11 @@ Tested on hardware: both halves run CircuitPython 10.3.1 with KMK, and key press
 
 ```
 firmware/code.py         KMK firmware: pin map, split link, keymap.json loader
+firmware/boot.py         turns on the USB data port the layer overlay listens to
 firmware/keymap.json     default 3-layer keymap (Base, Symbols, Nav)
 configurator/index.html  browser configurator (Chrome or Edge)
 install.ps1              installs KMK + firmware onto one half (Windows)
+overlay/layer_overlay.py on-screen layer overlay (Windows)
 ```
 
 ## Setup (once per half)
@@ -22,10 +24,10 @@ install.ps1              installs KMK + firmware onto one half (Windows)
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\install.ps1 -Drive E -Side L
    ```
-   This downloads KMK, copies `kmk/`, `code.py` and `keymap.json` onto the half, and renames its drive to `SWEEPL`. It keeps an existing `keymap.json` unless you add `-OverwriteKeymap`. Repeat for the right half with `-Side R`, which names it `SWEEPR`.
+   This downloads KMK, copies `kmk/`, `code.py`, `boot.py` and `keymap.json` onto the half, and renames its drive to `SWEEPL`. It keeps an existing `keymap.json` unless you add `-OverwriteKeymap`. Repeat for the right half with `-Side R`, which names it `SWEEPR`.
 3. **Connect.** With both halves unplugged, connect the TRRS cable, then plug **one** half into USB. Never plug or unplug the TRRS cable while the keyboard is powered: it can short pins and damage the link.
 
-On macOS or Linux, do step 2 by hand: copy the `kmk/` folder from the KMK repository plus `firmware/code.py` and `firmware/keymap.json` to the drive root, then rename the drive to `SWEEPL` or `SWEEPR`.
+On macOS or Linux, do step 2 by hand: copy the `kmk/` folder from the KMK repository plus `firmware/code.py`, `firmware/boot.py` and `firmware/keymap.json` to the drive root, then rename the drive to `SWEEPL` or `SWEEPR`.
 
 The half on USB is the primary, and its `keymap.json` is the one in use. Plug in the same half every time (the left half, normally), or keep both halves' keymaps the same.
 
@@ -40,6 +42,21 @@ Open `configurator/index.html` in Chrome or Edge, click **Open keyboard drive…
 - Timing: the hold threshold, the combo window and debounce.
 - Keyboard shortcuts: arrow keys move the selection, `Del` makes a key transparent, `Ctrl+Z`/`Ctrl+Y` undo and redo, `Ctrl+S` saves.
 - Invalid keys are outlined in red, so mistakes show up before you save.
+
+## Layer overlay
+
+`overlay/layer_overlay.py` shows the active layer on screen while you hold a layer key, and hides it when you're back on Base. The firmware reports the layer over a second USB serial port, and the overlay takes its key labels from the `keymap.json` on the keyboard drive, so it always matches the keymap in use. Keys light up while you press them, and the key holding the layer is marked. It's always on top, see-through, and clicks pass through it. Key presses are only reported while a layer other than Base is active, so ordinary typing never leaves the keyboard this way. Because Space and Enter only switch layer once they count as held, quick taps don't flash it.
+
+```powershell
+pip install pyserial pystray pillow        # pystray + pillow are optional (tray icon)
+pythonw overlay\layer_overlay.py           # run in the background
+python  overlay\layer_overlay.py --demo    # cycle through the layers, no keyboard needed
+python  overlay\layer_overlay.py --autostart on   # start with Windows (off to undo)
+```
+
+Options: `--position top`, `--scale 1.3`, `--opacity 0.85`, `--port COM6` (skip auto-detection), `--keymap path	o\keymap.json`. The tray icon has **Preview layer** and **Quit**; without pystray, quit from Task Manager or with Ctrl+C when started with `python`.
+
+The data port only exists after `boot.py` has run, which needs a hard reset: unplug and replug the keyboard once after installing. It doesn't show over exclusive-fullscreen games.
 
 ## Status LED
 

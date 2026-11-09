@@ -47,6 +47,7 @@ finally {
 
 # 2. Firmware + keymap
 Copy-Item (Join-Path $here 'firmware\code.py') (Join-Path $root 'code.py') -Force
+Copy-Item (Join-Path $here 'firmware\boot.py') (Join-Path $root 'boot.py') -Force
 $keymapDst = Join-Path $root 'keymap.json'
 if ($OverwriteKeymap -or -not (Test-Path $keymapDst)) {
     Copy-Item (Join-Path $here 'firmware\keymap.json') $keymapDst -Force
@@ -65,3 +66,4 @@ try {
 }
 
 Write-Host "Done. The $Side half reloads by itself; its LED flashes green when the keymap loads."
+Write-Host 'Unplug and replug it once so boot.py takes effect (needed for the layer overlay).'
