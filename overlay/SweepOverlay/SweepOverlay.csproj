@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>SweepOverlay</AssemblyName>
+    <RootNamespace>SweepOverlay</RootNamespace>
+    <Product>Sweep layer overlay</Product>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Fallback labels when no keyboard drive is mounted. -->
+    <EmbeddedResource Include="..\..\firmware\keymap.json" LogicalName="keymap.json" />
+  </ItemGroup>
+
+</Project>

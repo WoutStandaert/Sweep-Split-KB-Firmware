@@ -34,3 +34,7 @@ venv/
 System Volume Information/
 Thumbs.db
 desktop.ini
+
+# .NET build output
+bin/
+obj/

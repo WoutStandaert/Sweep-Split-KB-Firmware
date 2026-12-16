@@ -14,7 +14,8 @@ firmware/boot.py         turns on the USB data port the layer overlay listens to
 firmware/keymap.json     default 3-layer keymap (Base, Symbols, Nav)
 configurator/index.html  browser configurator (Chrome or Edge)
 install.ps1              installs KMK + firmware onto one half (Windows)
-overlay/layer_overlay.py on-screen layer overlay (Windows)
+overlay/SweepOverlay/    on-screen layer overlay (Windows, C#)
+overlay/install-overlay.ps1 builds and installs the overlay
 ```
 
 ## Setup (once per half)
@@ -45,16 +46,21 @@ Open `configurator/index.html` in Chrome or Edge, click **Open keyboard drive…
 
 ## Layer overlay
 
-`overlay/layer_overlay.py` shows the active layer on screen while you hold a layer key, and hides it when you're back on Base. The firmware reports the layer over a second USB serial port, and the overlay takes its key labels from the `keymap.json` on the keyboard drive, so it always matches the keymap in use. Keys light up while you press them, and the key holding the layer is marked. It's always on top, see-through, and clicks pass through it. Key presses are only reported while a layer other than Base is active, so ordinary typing never leaves the keyboard this way. Because Space and Enter only switch layer once they count as held, quick taps don't flash it.
+`overlay/SweepOverlay` is a small Windows tray app that shows the active layer on screen while you hold a layer key, and hides it when you're back on Base. The firmware reports the layer over a second USB serial port, and the overlay takes its key labels from the `keymap.json` on the keyboard drive, so it always matches the keymap in use (with no keyboard drive it falls back to the `firmware/keymap.json` it was built with). Keys light up while you press them, and the key holding the layer is marked. It's always on top, see-through, and clicks pass through it. Key presses are only reported while a layer other than Base is active, so ordinary typing never leaves the keyboard this way. Because Space and Enter only switch layer once they count as held, quick taps don't flash it.
+
+Install it (needs the .NET 10 SDK: `winget install Microsoft.DotNet.SDK.10`). This builds it into `%LOCALAPPDATA%\Programs\SweepOverlay`, makes it start with Windows (add `-NoAutostart` to skip that) and starts it. Run it again after pulling changes to update.
 
 ```powershell
-pip install pyserial pystray pillow        # pystray + pillow are optional (tray icon)
-pythonw overlay\layer_overlay.py           # run in the background
-python  overlay\layer_overlay.py --demo    # cycle through the layers, no keyboard needed
-python  overlay\layer_overlay.py --autostart on   # start with Windows (off to undo)
+powershell -ExecutionPolicy Bypass -File .\overlay\install-overlay.ps1
 ```
 
-Options: `--position top`, `--scale 1.3`, `--opacity 0.85`, `--port COM6` (skip auto-detection), `--keymap path	o\keymap.json`. Only one overlay runs at a time; starting a second one does nothing. The tray icon (in Windows 11 it may sit under the ^ overflow arrow at first; drag it onto the taskbar to keep it visible) has **Preview layer** and **Quit**; without pystray, quit from Task Manager or with Ctrl+C when started with `python`.
+```powershell
+$o = "$env:LOCALAPPDATA\Programs\SweepOverlay\SweepOverlay.exe"
+& $o --demo                 # cycle through the layers, no keyboard needed
+& $o --autostart off        # stop starting with Windows (on to undo)
+```
+
+Options: `--position top`, `--scale 1.3`, `--opacity 0.85`, `--port COM6` (skip auto-detection), `--keymap path\to\keymap.json`. To use options at startup, edit the `SweepLayerOverlay` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Only one overlay runs at a time; starting a second one does nothing. The tray icon (in Windows 11 it may sit under the ^ overflow arrow at first; drag it onto the taskbar to keep it visible) shows whether the keyboard is connected and has **Preview layer**, **Start with Windows**, **Open log** and **Quit**. The log is `%LOCALAPPDATA%\SweepOverlay\overlay.log`.
 
 The data port only exists after `boot.py` has run, which needs a hard reset: unplug and replug the keyboard once after installing. It doesn't show over exclusive-fullscreen games.
 
