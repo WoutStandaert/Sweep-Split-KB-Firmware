@@ -168,29 +168,50 @@ sealed class OverlayWindow : NativeWindow
         using var fontSub = new Font("Segoe UI", 8 * pt, GraphicsUnit.Pixel);
         using var fontTitle = new Font("Segoe UI Semibold", 14 * pt, GraphicsUnit.Pixel);
 
-        using var bmp = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-        using (var g = Graphics.FromImage(bmp))
+        // The panel is drawn onto an opaque image, so the text can use ClearType
+        // (Windows only does subpixel text on an opaque background). The rounded
+        // outline is drawn separately as a mask and becomes the alpha channel.
+        using var scene = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+        using var mask = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        float outerR = 14 * s;
+        using (var g = Graphics.FromImage(mask))
+        using (var path = RoundRect(new RectangleF(0, 0, w, h), outerR))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
             g.Clear(Color.Transparent);
-
-            using (var path = RoundRect(new RectangleF(0.5f, 0.5f, w - 1, h - 1), 14 * s))
-            using (var bgBrush = new SolidBrush(Bg))
+            g.FillPath(Brushes.White, path);
+        }
+        using (var g = Graphics.FromImage(scene))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.Clear(Bg);
+            using (var path = RoundRect(new RectangleF(0.5f, 0.5f, w - 1, h - 1), outerR - 0.5f))
             using (var borderPen = new Pen(Border, 1))
-            {
-                g.FillPath(bgBrush, path);
                 g.DrawPath(borderPen, path);
-            }
 
             var names = keymap.Names;
-            float titleY = head / 2f + 4 * s;
-            var left = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center };
-            var right = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center };
-            var center = new StringFormat(StringFormatFlags.NoWrap | StringFormatFlags.NoClip)
-                { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            using (var b = new SolidBrush(Text)) g.DrawString(keymap.NameOf(n), fontTitle, b, pad, titleY, left);
-            using (var b = new SolidBrush(Hint)) g.DrawString($"layer {n}", fontSub, b, w - pad, titleY, right);
+            int titleY = (int)Math.Round(head / 2f + 4 * s);
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            void DrawText(string text, Font font, Color color, int cx, int cy, TextFormatFlags align)
+            {
+                using var sf = new StringFormat(StringFormat.GenericTypographic)
+                {
+                    Alignment = align switch
+                    {
+                        TextFormatFlags.Left => StringAlignment.Near,
+                        TextFormatFlags.Right => StringAlignment.Far,
+                        _ => StringAlignment.Center,
+                    },
+                    LineAlignment = StringAlignment.Center,
+                    FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip,
+                };
+                using var brush = new SolidBrush(color);
+                g.DrawString(text, font, brush, cx, cy, sf);
+            }
+            DrawText(keymap.NameOf(n), fontTitle, Text, pad, titleY, TextFormatFlags.Left);
+            DrawText($"layer {n}", fontSub, Hint, w - pad, titleY, TextFormatFlags.Right);
 
             var baseKeys = keymap.Keys(0);
             var keys = keymap.Keys(n);
@@ -198,7 +219,8 @@ sealed class OverlayWindow : NativeWindow
             for (int pos = 0; pos < Geom.Length; pos++)
             {
                 var (gx, gy) = Geom[pos];
-                float x0 = pad + gx * u + gap / 2, y0 = head + gy * u + gap / 2;
+                // Whole pixels, so 1 px edges stay sharp.
+                float x0 = MathF.Round(pad + gx * u + gap / 2), y0 = MathF.Round(head + gy * u + gap / 2);
                 float x1 = x0 + u - gap, y1 = y0 + u - gap;
                 bool isDown = keysDown.Contains(pos), homing = Homing.Contains(pos);
 
@@ -225,8 +247,9 @@ sealed class OverlayWindow : NativeWindow
                     if (homing) edge = HomeEdge;
                 }
 
-                float edgeW = homing ? Math.Max(2, (float)Math.Round(2 * s)) : 1;
-                using (var path = RoundRect(new RectangleF(x0, y0, x1 - x0, y1 - y0), 7 * s))
+                float edgeW = homing ? Math.Max(2, MathF.Round(2 * s)) : 1;
+                float inset = edgeW / 2; // keep the stroke inside the key, on the pixel grid
+                using (var path = RoundRect(new RectangleF(x0 + inset, y0 + inset, x1 - x0 - edgeW, y1 - y0 - edgeW), 7 * s))
                 using (var fb = new SolidBrush(fill))
                 using (var ep = new Pen(edge, edgeW))
                 {
@@ -241,23 +264,54 @@ sealed class OverlayWindow : NativeWindow
                 }
                 if (f.Kind == "no" && !isDown) continue;
 
-                float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+                int cx = (int)Math.Round((x0 + x1) / 2), cy = (int)Math.Round((y0 + y1) / 2);
                 var font = f.Main.Length <= 3 ? fontMain : fontSmall;
-                using var tb = new SolidBrush(color);
                 if (f.Sub.Length > 0)
                 {
-                    g.DrawString(f.Main, font, tb, cx, cy - 7 * s, center);
-                    using var sb = new SolidBrush(color == Accent || color == DownText ? color : Sub);
-                    g.DrawString(f.Sub, fontSub, sb, cx, y1 - 10 * s, center);
+                    DrawText(f.Main, font, color, cx, cy - (int)Math.Round(7 * s), TextFormatFlags.HorizontalCenter);
+                    DrawText(f.Sub, fontSub, color == Accent || color == DownText ? color : Sub,
+                             cx, (int)Math.Round(y1 - 10 * s), TextFormatFlags.HorizontalCenter);
                 }
-                else g.DrawString(f.Main, font, tb, cx, cy, center);
+                else DrawText(f.Main, font, color, cx, cy, TextFormatFlags.HorizontalCenter);
             }
         }
+
+        using var bmp = Compose(scene, mask);
 
         int margin = (int)Math.Round(24 * s);
         int x = wa.Left + (wa.Width - w) / 2;
         int y = opts.Top ? wa.Top + margin : wa.Bottom - h - margin;
         Present(bmp, x, y);
+    }
+
+    /// <summary>The scene's colours with the mask's alpha, as one ARGB image.</summary>
+    static unsafe Bitmap Compose(Bitmap scene, Bitmap mask)
+    {
+        int w = scene.Width, h = scene.Height;
+        var result = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        var rect = new Rectangle(0, 0, w, h);
+        var fmt = System.Drawing.Imaging.PixelFormat.Format32bppArgb;
+        var sd = scene.LockBits(rect, System.Drawing.Imaging.ImageLockMode.ReadOnly, fmt);
+        var md = mask.LockBits(rect, System.Drawing.Imaging.ImageLockMode.ReadOnly, fmt);
+        var rd = result.LockBits(rect, System.Drawing.Imaging.ImageLockMode.WriteOnly, fmt);
+        try
+        {
+            for (int y = 0; y < h; y++)
+            {
+                uint* sp = (uint*)((byte*)sd.Scan0 + y * sd.Stride);
+                uint* mp = (uint*)((byte*)md.Scan0 + y * md.Stride);
+                uint* rp = (uint*)((byte*)rd.Scan0 + y * rd.Stride);
+                for (int x = 0; x < w; x++)
+                    rp[x] = (sp[x] & 0x00FFFFFF) | (mp[x] & 0xFF000000);
+            }
+        }
+        finally
+        {
+            scene.UnlockBits(sd);
+            mask.UnlockBits(md);
+            result.UnlockBits(rd);
+        }
+        return result;
     }
 
     void Present(Bitmap bmp, int x, int y)
