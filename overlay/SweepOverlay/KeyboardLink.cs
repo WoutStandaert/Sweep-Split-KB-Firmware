@@ -108,7 +108,8 @@ sealed class KeyboardLink(string? portName, Action<int, IReadOnlySet<int>> onSta
             ReadIntervalTimeout = uint.MaxValue, ReadTotalTimeoutMultiplier = uint.MaxValue,
             ReadTotalTimeoutConstant = 500, WriteTotalTimeoutConstant = 500,
         };
-        Native.SetCommTimeouts(h, ref to);
+        if (!Native.SetCommTimeouts(h, ref to))
+            return false; // without timeouts a read could block forever; try again later
         Native.EscapeCommFunction(h, Native.SETDTR);
 
         if (!Native.WriteFile(h, "?"u8.ToArray(), 1, out _, IntPtr.Zero)) // ask for the current layer

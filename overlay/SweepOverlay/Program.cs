@@ -128,6 +128,11 @@ static class Program
             return 0;
         }
 
+        // Started from inside a job object (a terminal, an IDE, a launcher)? Then
+        // whatever owns that job can end us along with itself. Start a copy outside
+        // it and leave; if the job doesn't allow that, carry on here.
+        if (RelaunchOutsideJob()) return 0;
+
         // One overlay at a time: a second one couldn't open the port anyway.
         // Same name as the old Python overlay, so the two can't run together.
         using var mutex = new Mutex(false, "SweepLayerOverlay", out bool first);
@@ -136,13 +141,20 @@ static class Program
             Console.WriteLine("The overlay is already running.");
             return 0;
         }
+        // Don't stay tied to the terminal we may have been started from:
+        // closing a console ends every process attached to it.
+        Native.FreeConsole();
 
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => Log.Write("error: " + e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write("fatal: " + e.ExceptionObject);
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Log.Write("exited");
+        Microsoft.Win32.SystemEvents.SessionEnding += (_, e) => Log.Write("Windows session ending: " + e.Reason);
         ApplicationConfiguration.Initialize();
+        // If it does crash or hang, Windows starts it again (after it ran for a minute).
+        Native.RegisterApplicationRestart(string.Join(' ', args.Select(a => $"\"{a}\"")), 4 | 8);
 
-        Log.Write($"started (version {typeof(Program).Assembly.GetName().Version})");
+        Log.Write($"started (version {typeof(Program).Assembly.GetName().Version}, pid {Environment.ProcessId})");
         var keymap = new Keymap(opts.Keymap);
         keymap.Refresh();
         var overlay = new OverlayWindow(opts, keymap);
@@ -154,9 +166,29 @@ static class Program
 
         Tray.Create(overlay, keymap);
         Application.Run();
+        Log.Write("quit");
         Tray.Dispose();
         overlay.DestroyHandle();
         return 0;
+    }
+
+    static bool RelaunchOutsideJob()
+    {
+        try
+        {
+            if (!Native.IsProcessInJob(Native.GetCurrentProcess(), IntPtr.Zero, out bool inJob) || !inJob)
+                return false;
+            var si = new Native.STARTUPINFO { cb = System.Runtime.InteropServices.Marshal.SizeOf<Native.STARTUPINFO>() };
+            var cmd = new System.Text.StringBuilder(Environment.CommandLine);
+            if (!Native.CreateProcessW(Environment.ProcessPath, cmd, IntPtr.Zero, IntPtr.Zero, false,
+                                       Native.CREATE_BREAKAWAY_FROM_JOB, IntPtr.Zero, Environment.CurrentDirectory,
+                                       ref si, out var pi))
+                return false; // the job doesn't allow breaking away
+            Native.CloseHandle(pi.hThread);
+            Native.CloseHandle(pi.hProcess);
+            return true;
+        }
+        catch (Exception) { return false; }
     }
 
     /// <summary>Holds each layer's key and presses a few keys on it, then rests.</summary>

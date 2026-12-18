@@ -45,6 +45,37 @@ static class Native
     // ---- console (for --autostart and errors when started from a terminal)
     [DllImport("kernel32")]
     public static extern bool AttachConsole(int pid);
+    [DllImport("kernel32")]
+    public static extern bool FreeConsole();
+
+    // ---- process lifetime
+    [DllImport("kernel32")]
+    public static extern bool IsProcessInJob(IntPtr process, IntPtr job, out bool result);
+    [DllImport("kernel32")]
+    public static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32", CharSet = CharSet.Unicode)]
+    public static extern int RegisterApplicationRestart(string? args, int flags);
+
+    public const uint CREATE_BREAKAWAY_FROM_JOB = 0x01000000;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct STARTUPINFO
+    {
+        public int cb;
+        public string? lpReserved, lpDesktop, lpTitle;
+        public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+        public short wShowWindow, cbReserved2;
+        public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PROCESS_INFORMATION { public IntPtr hProcess, hThread; public int dwProcessId, dwThreadId; }
+
+    [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)]
+    public static extern bool CreateProcessW(string? app, System.Text.StringBuilder cmdLine, IntPtr procAttr, IntPtr threadAttr,
+        bool inherit, uint flags, IntPtr env, string? cwd, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+    [DllImport("kernel32")]
+    public static extern bool CloseHandle(IntPtr h);
 
     // ---- window
     public const int WS_POPUP = unchecked((int)0x80000000);
